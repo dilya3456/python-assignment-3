@@ -63,39 +63,22 @@ class DataAnalyser:
         self.top_scorers_count = 0
         self.gpa_values_first5 = []
         self.good_assignments_count = 0
+        self.valid_students = []
+        self.top10 = []
+        self.top5 = []
 
-    def analyse(self):
-        valid_students = []
-
-        for student in self.students:
-            try:
-                float(student["final_exam_score"])
-                float(student["GPA"])
-                float(student["assignment_score"])
-                valid_students.append(student)
-            except ValueError:
-                print(f"Warning: could not convert value for student {student['student_id']} — skipping row.")
-                continue
-
-        top_scorers = list(filter(lambda s: float(s["final_exam_score"]) > 95, valid_students))
-        self.top_scorers_count = len(top_scorers)
-
-        gpa_values = list(map(lambda s: float(s["GPA"]), valid_students))
-        self.gpa_values_first5 = gpa_values[:5]
-
-        good_assignments = list(filter(lambda s: float(s["assignment_score"]) > 90, valid_students))
-        self.good_assignments_count = len(good_assignments)
-
-        top10 = sorted(
-            valid_students,
+    def get_top_students(self, students, n=10):
+        return sorted(
+            students,
             key=lambda x: float(x["final_exam_score"]),
             reverse=True
-        )[:10]
+        )[:n]
 
-        top10_result = []
-        for i in range(len(top10)):
-            student = top10[i]
-            top10_result.append({
+    def format_top_students(self, students):
+        formatted = []
+        for i in range(len(students)):
+            student = students[i]
+            formatted.append({
                 "rank": i + 1,
                 "student_id": student["student_id"],
                 "country": student["country"],
@@ -103,33 +86,76 @@ class DataAnalyser:
                 "final_exam_score": float(student["final_exam_score"]),
                 "GPA": float(student["GPA"])
             })
+        return formatted
+
+    def analyse(self):
+        self.valid_students = []
+
+        for student in self.students:
+            try:
+                float(student["final_exam_score"])
+                float(student["GPA"])
+                float(student["assignment_score"])
+                self.valid_students.append(student)
+            except ValueError:
+                print(f"Warning: could not convert value for student {student['student_id']} — skipping row.")
+                continue
+
+        self.top10 = self.get_top_students(self.valid_students)
+        self.top5 = self.get_top_students(self.valid_students, 5)
+
+        top_scorers = list(filter(
+            lambda s: float(s["final_exam_score"]) > 95,
+            self.valid_students
+        ))
+        self.top_scorers_count = len(top_scorers)
+
+        gpa_values = list(map(
+            lambda s: float(s["GPA"]),
+            self.valid_students
+        ))
+        self.gpa_values_first5 = gpa_values[:5]
+
+        good_assignments = list(filter(
+            lambda s: float(s["assignment_score"]) > 90,
+            self.valid_students
+        ))
+        self.good_assignments_count = len(good_assignments)
 
         self.result = {
             "analysis": "Top 10 Students by Exam Score",
-            "total_students": len(valid_students),
-            "top_10": top10_result
+            "total_students": len(self.valid_students),
+            "top_10": self.format_top_students(self.top10),
+            "top_5": self.format_top_students(self.top5),
+            "students_with_score_above_95": self.top_scorers_count,
+            "gpa_values_first_5": self.gpa_values_first5,
+            "students_with_assignment_above_90": self.good_assignments_count
         }
 
         return self.result
 
-    def print_results(self):
+    def print_top_list(self, title, students):
         print("-" * 30)
-        print("Top 10 Students by Exam Score")
+        print(title)
         print("-" * 30)
-
-        for student in self.result["top_10"]:
+        for i in range(len(students)):
+            student = students[i]
             print(
-                f"{student['rank']}. {student['student_id']} | {student['country']} | "
+                f"{i + 1}. {student['student_id']} | {student['country']} | "
                 f"{student['major']} | Score: {student['final_exam_score']} | GPA: {student['GPA']}"
             )
-
         print("-" * 30)
+
+    def print_results(self):
+        self.print_top_list("Top 10 Students by Exam Score", self.top10)
+        self.print_top_list("Top 5 Students by Exam Score", self.top5)
+
         print("-" * 30)
         print("Lambda / Map / Filter")
         print("-" * 30)
-        print(f"Students with score > 95 : {self.top_scorers_count}")
+        print(f"final_exam_score > 95 : {self.top_scorers_count}")
         print(f"GPA values (first 5) : {self.gpa_values_first5}")
-        print(f"Students assignment > 90 : {self.good_assignments_count}")
+        print(f"assignment_score > 90 : {self.good_assignments_count}")
         print("-" * 30)
 
         print("=" * 30)
@@ -174,3 +200,6 @@ if __name__ == "__main__":
 
     saver = ResultSaver(analyser.result, "output/result.json")
     saver.save_json()
+
+    wrong_loader = DataLoader("wrong_file.csv")
+    wrong_loader.load()
